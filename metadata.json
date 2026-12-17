@@ -1,0 +1,6 @@
+{
+  "name": "Sistema de Inventario General",
+  "description": "Sistema integral de gestión de inventario, ingresos, salidas, devoluciones, ventas directas, proveedores, marcas, categorías y SKUs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,846 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Global Safety Net (Default-Deny Catch-All)
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Lean, Single-Read Auth & Strict RBAC Helpers
+    // (Vendedor = strictly read-only on Dashboard General & Inventario General;
+    //  Administrador = full control over inventory, movements, users & settings)
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isPasswordAuth() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function isVerifiedPasswordAuth() {
+      return isPasswordAuth()
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsernameId(id) {
+      return id is string
+        && id.size() >= 3
+        && id.size() <= 32
+        && id.matches('^[a-z0-9._\\-]+$');
+    }
+
+    function isValidEmailId(id) {
+      return id is string
+        && id.size() >= 5
+        && id.size() <= 160
+        && id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isValidRealEmail(email) {
+      return email is string
+        && isValidEmailId(email.lower())
+        && !email.lower().matches('^.+@usuarios\\.nessoul\\.app$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedPasswordAuth()
+        && request.auth.token.email.lower() == 'r.s.a.k.jenny201518@gmail.com';
+    }
+
+    function userDocRef() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function isActiveProfile(u) {
+      return u.activo == true;
+    }
+
+    function isAdminProfile(u) {
+      return u.activo == true && u.role == 'Administrador';
+    }
+
+    function isActiveWorker() {
+      return isBootstrappedAdmin()
+        || (isPasswordAuth() && exists(userDocRef()) && isActiveProfile(get(userDocRef()).data));
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isPasswordAuth() && exists(userDocRef()) && isAdminProfile(get(userDocRef()).data));
+    }
+
+    function isIncomingOwner(data) {
+      return 'ownerId' in data
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && (data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    function isCreatedAtImmutable() {
+      return !('createdAt' in existing()) || incoming().createdAt == existing().createdAt;
+    }
+
+    function isReqStr(data, field, maxLen) {
+      return field in data && data[field] is string && data[field].size() <= maxLen;
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptNonNegNum(data, field) {
+      return !(field in data) || (data[field] is number && data[field] >= 0);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Compact CEL + Strict Schema Bounds)
+    // -------------------------------------------------------------------------
+
+    function isValidSku(data) {
+      return data.keys().hasAll([
+          'id', 'sku', 'producto', 'categoria', 'marca',
+          'precioVenta', 'precioPase', 'stockMinimo', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'sku', 'producto', 'categoria', 'marca',
+          'precioVenta', 'precioPase', 'stockMinimo', 'stockInicial',
+          'stockActual', 'valorStockPeps', 'unidadesSinCosto', 'stockReconciledAt',
+          'tipoControl', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'sku', 80)
+        && isReqStr(data, 'producto', 240)
+        && isReqStr(data, 'categoria', 100)
+        && isReqStr(data, 'marca', 100)
+        && data.precioVenta is number && data.precioVenta >= 0
+        && data.precioPase is number && data.precioPase >= 0
+        && data.stockMinimo is number && data.stockMinimo >= 0
+        && isOptNonNegNum(data, 'stockActual')
+        && isOptNonNegNum(data, 'valorStockPeps')
+        && isOptNonNegNum(data, 'unidadesSinCosto')
+        && (!('tipoControl' in data) || data.tipoControl in ['IMEI_SERIE', 'SOLO_SERIE', 'NINGUNO'])
+        && isReqStr(data, 'createdAt', 64);
+    }
+
+    function isValidIngresoCommon(data) {
+      return 'id' in data
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'fechaIngreso', 'sku', 'categoria', 'marca',
+          'proveedor', 'emision', 'empresaFacturado', 'producto', 'cantidad',
+          'cantidadDisponible', 'precioCompra', 'serie', 'imei1', 'imei2',
+          'tipoControl', 'estadoUnidad', 'esDevolucion', 'devolucionId',
+          'condicionProducto', 'nroOrdenDevolucion', 'estadoListaBlanca',
+          'observaciones', 'operationId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isOptStr(data, 'sku', 80)
+        && isOptStr(data, 'producto', 240)
+        && isOptStr(data, 'serie', 160)
+        && isOptStr(data, 'imei1', 100)
+        && isOptStr(data, 'imei2', 100)
+        && isOptStr(data, 'observaciones', 1000)
+        && isOptNonNegNum(data, 'cantidad')
+        && isOptNonNegNum(data, 'cantidadDisponible')
+        && isOptNonNegNum(data, 'precioCompra')
+        && (!('tipoControl' in data) || data.tipoControl in ['IMEI_SERIE', 'SOLO_SERIE', 'NINGUNO'])
+        && (!('estadoUnidad' in data) || data.estadoUnidad in ['DISPONIBLE', 'RESERVADO', 'VENDIDO', 'SALIDA', 'DEVUELTO', 'ANULADO']);
+    }
+
+    function isValidIngresoCreate(data) {
+      return isValidIngresoCommon(data)
+        && data.keys().hasAll([
+          'id', 'ownerId', 'fechaIngreso', 'sku', 'categoria', 'marca',
+          'proveedor', 'emision', 'producto', 'cantidad', 'precioCompra', 'createdAt'
+        ])
+        && isIncomingOwner(data);
+    }
+
+    function isValidSalidaCommon(data) {
+      return data.keys().hasAll([
+          'id', 'fechaSalida', 'sku', 'marca', 'plataformaVenta',
+          'tipoVenta', 'categoria', 'producto', 'precioVenta'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'fechaSalida', 'sku', 'marca', 'plataformaVenta',
+          'documentoOc', 'tipoVenta', 'empresaFacturacion', 'categoria', 'producto',
+          'precioVenta', 'precioCompra', 'costoUnitarioLote', 'imei1', 'imei2',
+          'serie', 'cantidad', 'cliente', 'observaciones', 'usuario', 'vendedor',
+          'ingresoId', 'unidadId', 'despachoLoteId', 'despachoGrupoId',
+          'despachoGrupoNombre', 'operationId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'sku', 80)
+        && isReqStr(data, 'producto', 240)
+        && data.precioVenta is number && data.precioVenta >= 0
+        && isOptNonNegNum(data, 'precioCompra')
+        && isOptNonNegNum(data, 'costoUnitarioLote')
+        && (!('cantidad' in data) || (data.cantidad is number && data.cantidad >= 1))
+        && isOptStr(data, 'serie', 160)
+        && isOptStr(data, 'imei1', 100)
+        && isOptStr(data, 'imei2', 100)
+        && isOptStr(data, 'observaciones', 1000);
+    }
+
+    function isValidSalidaCreate(data) {
+      return isValidSalidaCommon(data)
+        && data.keys().hasAll(['ownerId', 'createdAt'])
+        && isIncomingOwner(data);
+    }
+
+    function isValidDespachoMasivo(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'codigoLote', 'fechaCreacion',
+          'totalGrupos', 'totalUnidades', 'totalVentaGeneral', 'grupos', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'codigoLote', 'fechaCreacion', 'usuario',
+          'totalGrupos', 'totalUnidades', 'totalVentaGeneral',
+          'totalCostoGeneral', 'utilidadTotalGeneral', 'grupos', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isIncomingOwner(data)
+        && isReqStr(data, 'codigoLote', 80)
+        && data.totalGrupos is number && data.totalGrupos >= 0
+        && data.totalUnidades is number && data.totalUnidades >= 0
+        && data.totalVentaGeneral is number && data.totalVentaGeneral >= 0
+        && data.grupos is list && data.grupos.size() <= 100
+        && isReqStr(data, 'createdAt', 64);
+    }
+
+    function isValidDevolucion(data) {
+      return data.keys().hasAll([
+          'id', 'modeloErroneo', 'sku', 'productoCorrecto',
+          'categoria', 'marca', 'plataformaVenta', 'nroOrden',
+          'fechaDespacho', 'fechaIngreso', 'estadoApelacion', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'skuErroneo', 'productoErroneo', 'modeloErroneo',
+          'skuCorrecto', 'sku', 'productoCorrecto', 'categoria', 'marca',
+          'proveedor', 'plataformaVenta', 'nroOrden', 'serie', 'imei1', 'imei2',
+          'fechaDespacho', 'fechaIngreso', 'nroCasoApelacion', 'estadoApelacion',
+          'condicionProducto', 'estadoListaBlanca', 'observaciones', 'precioCompra',
+          'montoPagado', 'tipoDocumento', 'tipoDocumentoCompra', 'nroDocumentoCompra',
+          'empresaFacturacion', 'estadoPago', 'dictamen', 'sumarStock',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'sku', 80)
+        && isReqStr(data, 'modeloErroneo', 240)
+        && isReqStr(data, 'productoCorrecto', 240)
+        && data.estadoApelacion in ['ACEPTADO', 'RECHAZADO', 'PENDIENTE']
+        && isOptStr(data, 'observaciones', 1000)
+        && isReqStr(data, 'createdAt', 64);
+    }
+
+    function isValidVentaDirecta(data) {
+      return data.keys().hasAll([
+          'id', 'fechaPedido', 'modelo', 'documento',
+          'estadoPago', 'ventaEmpresa', 'precioVenta', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'codigoVenta', 'fechaPedido', 'proveedor', 'categoria',
+          'producto', 'modelo', 'cantidad', 'precioUnitario', 'itemsDetalle',
+          'serie', 'imei1', 'imei2', 'documento', 'nroDocumento', 'estadoPago',
+          'ventaEmpresa', 'precioVenta', 'precioCompra', 'metodoPago', 'montoInicial',
+          'montoPagado', 'saldoPendiente', 'fechaUltimoAbono', 'cantidadAbonos',
+          'usaControlAbonos', 'vendedor', 'cliente', 'rucDni', 'celularCliente',
+          'usuarioRegistro', 'despachado', 'fechaDespacho', 'despachadoPor',
+          'observaciones', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'modelo', 240)
+        && data.precioVenta is number && data.precioVenta >= 0
+        && isOptStr(data, 'serie', 300)
+        && isOptStr(data, 'imei1', 300)
+        && isOptStr(data, 'imei2', 300)
+        && isOptStr(data, 'observaciones', 1000)
+        && (!('itemsDetalle' in data) || (data.itemsDetalle is list && data.itemsDetalle.size() <= 200))
+        && isReqStr(data, 'createdAt', 64);
+    }
+
+    function isValidAbono(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ventaId', 'fechaHora', 'monto',
+          'metodoPago', 'usuario', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'ventaId', 'fechaHora', 'monto', 'metodoPago',
+          'nroOperacion', 'observaciones', 'usuario', 'usuarioRol',
+          'tipoMovimiento', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isIncomingOwner(data)
+        && isValidId(data.ventaId)
+        && data.monto is number && data.monto > 0
+        && isReqStr(data, 'metodoPago', 40)
+        && isOptStr(data, 'observaciones', 500)
+        && isReqStr(data, 'usuario', 120)
+        && (!('tipoMovimiento' in data) || data.tipoMovimiento in ['ADELANTO_INICIAL', 'ABONO'])
+        && isReqStr(data, 'createdAt', 64);
+    }
+
+    function isValidProveedor(data) {
+      return data.keys().hasAll(['id', 'empresa', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'empresa', 'rucDni', 'celular', 'direccion', 'createdAt'])
+        && isValidId(data.id)
+        && isReqStr(data, 'empresa', 160)
+        && isOptStr(data, 'rucDni', 32)
+        && isOptStr(data, 'celular', 40)
+        && isOptStr(data, 'direccion', 240)
+        && isReqStr(data, 'createdAt', 64);
+    }
+
+    function isValidMarcaOrCategoria(data) {
+      return data.keys().hasAll(['id', 'nombre'])
+        && data.keys().hasOnly(['id', 'ownerId', 'nombre'])
+        && isValidId(data.id)
+        && isReqStr(data, 'nombre', 100);
+    }
+
+    function isValidCliente(data) {
+      return data.keys().hasAll(['id', 'nombre', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'nombre', 'rucDni', 'celular', 'email', 'direccion', 'createdAt'])
+        && isValidId(data.id)
+        && isReqStr(data, 'nombre', 160)
+        && isOptStr(data, 'rucDni', 32)
+        && isOptStr(data, 'celular', 40)
+        && isOptStr(data, 'email', 160)
+        && isOptStr(data, 'direccion', 240)
+        && isReqStr(data, 'createdAt', 64);
+    }
+
+    function isValidUnidadActivaLock(data) {
+      return data.keys().hasAll(['id', 'unidadId', 'tipo', 'codigoCanonico', 'sku', 'ingresoId', 'estado', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'unidadId', 'tipo', 'codigoCanonico', 'imeiSlot', 'peerLockKeys',
+          'sku', 'ingresoId', 'conflictIngresoIds', 'isDuplicateSerieConflict',
+          'estado', 'salidaId', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'unidadId', 128)
+        && data.tipo in ['IMEI', 'SERIE']
+        && isReqStr(data, 'codigoCanonico', 120)
+        && (!('imeiSlot' in data) || data.imeiSlot in ['IMEI1', 'IMEI2'])
+        && (!('peerLockKeys' in data) || (data.peerLockKeys is list && data.peerLockKeys.size() <= 10))
+        && isReqStr(data, 'sku', 80)
+        && isValidId(data.ingresoId)
+        && data.estado in ['DISPONIBLE', 'SALIDA', 'ANULADO']
+        && isOptStr(data, 'salidaId', 128)
+        && isOptStr(data, 'updatedBy', 160)
+        && (!('conflictIngresoIds' in data) || (data.conflictIngresoIds is list && data.conflictIngresoIds.size() <= 50))
+        && isReqStr(data, 'updatedAt', 64);
+    }
+
+    function isValidDashboardBase(data) {
+      return data.keys().hasAll(['schemaVersion', 'shardCount', 'migrationStatus', 'lastReconciledAt', 'lastReconciledBy'])
+        && data.keys().hasOnly([
+          'schemaVersion', 'shardCount', 'migrationStatus', 'transactionsEnabled',
+          'maintenanceWriteLock', 'maintenanceLockedBy', 'maintenanceLockedAt',
+          'activatedAt', 'backupSha256Ref', 'backupFileNameRef',
+          'baseHistoricoIngresosMonto', 'baseHistoricoIngresosUnidades',
+          'ajusteDevolucionesSinCantidadMonto', 'ajusteDevolucionesSinCantidadCount',
+          'baseHistoricoSalidasMonto', 'baseHistoricoSalidasUnidades',
+          'salidasHistoricasSinCostoCount', 'lastReconciledAt', 'lastReconciledBy',
+          'updatedAt'
+        ])
+        && data.schemaVersion is number && data.schemaVersion >= 1
+        && data.shardCount is number && data.shardCount >= 1 && data.shardCount <= 50
+        && data.migrationStatus in ['NOT_STARTED', 'MIGRATING', 'VERIFYING', 'READY', 'FAILED', 'REVERTED']
+        && isReqStr(data, 'lastReconciledAt', 64)
+        && isReqStr(data, 'lastReconciledBy', 160);
+    }
+
+    function isValidDashboardShard(data) {
+      return data.keys().hasAll(['deltaIngresosMonto', 'deltaIngresosUnidades', 'deltaSalidasMonto', 'deltaSalidasUnidades'])
+        && data.keys().hasOnly([
+          'id', 'deltaIngresosMonto', 'deltaIngresosUnidades',
+          'deltaSalidasMonto', 'deltaSalidasUnidades', 'updatedAt'
+        ])
+        && isOptStr(data, 'id', 64)
+        && data.deltaIngresosMonto is number
+        && data.deltaIngresosUnidades is number
+        && data.deltaSalidasMonto is number
+        && data.deltaSalidasUnidades is number
+        && isOptStr(data, 'updatedAt', 64);
+    }
+
+    function isValidEtapa2Checkpoint(data) {
+      return data.keys().hasAll(['migrationId', 'phase', 'startedAt', 'updatedAt', 'startedBy'])
+        && data.keys().hasOnly([
+          'migrationId', 'phase', 'startedAt', 'updatedAt', 'startedBy',
+          'backupSha256Ref', 'backupFileNameRef', 'batchSize', 'shardsCompleted',
+          'skusProcessedCount', 'skusTotalCount', 'lastSkuDocId',
+          'locksProcessedCount', 'locksTotalCount', 'deltaPassesExecuted',
+          'lastDeltaCount', 'abortedReason', 'completedAt'
+        ])
+        && isReqStr(data, 'migrationId', 128)
+        && isReqStr(data, 'phase', 64)
+        && isReqStr(data, 'startedAt', 64)
+        && isReqStr(data, 'updatedAt', 64)
+        && isReqStr(data, 'startedBy', 160);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'timestamp', 'fechaHora', 'usuario',
+          'rol', 'accion', 'modulo', 'registroAfectado', 'detalles'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'timestamp', 'fechaHora', 'usuario',
+          'email', 'uid', 'rol', 'accion', 'modulo', 'registroAfectado',
+          'detalles', 'datosAnteriores', 'datosNuevos'
+        ])
+        && isValidId(data.id)
+        && isIncomingOwner(data)
+        && isReqStr(data, 'timestamp', 64)
+        && isReqStr(data, 'fechaHora', 64)
+        && isReqStr(data, 'usuario', 120)
+        && isReqStr(data, 'rol', 40)
+        && isReqStr(data, 'accion', 40)
+        && isReqStr(data, 'modulo', 80)
+        && isReqStr(data, 'registroAfectado', 240)
+        && isReqStr(data, 'detalles', 2000);
+    }
+
+    function isValidBackup(data) {
+      return data.keys().hasAll(['ownerId', 'timestamp'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'fecha', 'motivo', 'timestamp', 'usuario',
+          'totalIngresos', 'totalSalidas', 'totalDevoluciones',
+          'totalIngresosCorregidos', 'cambios'
+        ])
+        && isIncomingOwner(data)
+        && isReqStr(data, 'timestamp', 64)
+        && (!('cambios' in data) || (data.cambios is list && data.cambios.size() <= 250));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'nombre', 'email', 'role'])
+        && data.keys().hasOnly([
+          'uid', 'ownerId', 'username', 'nombre', 'email', 'role', 'activo',
+          'createdBy', 'lastLoginAt', 'createdAt', 'passwordResetRequestedAt'
+        ])
+        && isValidId(data.uid)
+        && (!('username' in data) || isValidUsernameId(data.username))
+        && isReqStr(data, 'nombre', 120)
+        && isValidRealEmail(data.email)
+        && isOptStr(data, 'createdBy', 160)
+        && isOptStr(data, 'lastLoginAt', 64)
+        && isOptStr(data, 'createdAt', 64)
+        && isOptStr(data, 'passwordResetRequestedAt', 64)
+        && data.role in ['Administrador', 'Vendedor', 'Operador', 'Supervisión']
+        && (!('activo' in data) || data.activo is bool);
+    }
+
+    function isValidAuthUsername(data) {
+      return data.keys().hasAll(['username', 'loginEmail', 'uid', 'updatedAt'])
+        && data.keys().hasOnly(['username', 'loginEmail', 'uid', 'updatedAt'])
+        && isValidUsernameId(data.username)
+        && isValidRealEmail(data.loginEmail)
+        && isValidId(data.uid)
+        && isReqStr(data, 'updatedAt', 64);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && isReqStr(data, 'email', 160);
+    }
+
+    function isValidConfiguracion(data) {
+      return data.keys().hasAll(['nombreEmpresa', 'moneda'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'nombreEmpresa', 'ruc', 'direccion', 'telefono', 'email', 'moneda'
+        ])
+        && isReqStr(data, 'nombreEmpresa', 160)
+        && isReqStr(data, 'moneda', 32);
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. SKUs (/skus/{skuId}) — Shared Inventory Catalog (Vendedor = READ ONLY)
+    // -------------------------------------------------------------------------
+    match /skus/{skuId} {
+      allow get: if isActiveWorker() && isValidId(skuId);
+      allow list: if isActiveWorker();
+      allow create: if isAdmin()
+        && isValidId(skuId)
+        && isValidSku(incoming())
+        && isIncomingOwner(incoming())
+        && incoming().id == skuId;
+      allow update: if isAdmin()
+        && isValidId(skuId)
+        && isValidSku(incoming())
+        && incoming().id == skuId
+        && isCreatedAtImmutable();
+      allow delete: if isAdmin() && isValidId(skuId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Ingresos (/ingresos/{ingresoId}) — Admin Only (Contains Purchase Costs & Providers)
+    // -------------------------------------------------------------------------
+    match /ingresos/{ingresoId} {
+      allow get: if isAdmin() && isValidId(ingresoId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(ingresoId)
+        && isValidIngresoCreate(incoming())
+        && incoming().id == ingresoId;
+      allow update: if isAdmin()
+        && isValidId(ingresoId)
+        && isValidIngresoCommon(incoming())
+        && incoming().id == ingresoId
+        && isCreatedAtImmutable();
+      allow delete: if isAdmin() && isValidId(ingresoId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Salidas (/salidas/{salidaId}) — Admin Only (Contains Costs, Margins & Clients)
+    // -------------------------------------------------------------------------
+    match /salidas/{salidaId} {
+      allow get: if isAdmin() && isValidId(salidaId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(salidaId)
+        && isValidSalidaCreate(incoming())
+        && incoming().id == salidaId;
+      allow update: if isAdmin()
+        && isValidId(salidaId)
+        && isValidSalidaCommon(incoming())
+        && incoming().id == salidaId
+        && isCreatedAtImmutable();
+      allow delete: if isAdmin() && isValidId(salidaId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Despachos Masivos (/despachos_masivos/{despachoId}) — Admin Only (Immutable)
+    // -------------------------------------------------------------------------
+    match /despachos_masivos/{despachoId} {
+      allow get: if isAdmin() && isValidId(despachoId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(despachoId)
+        && isValidDespachoMasivo(incoming())
+        && incoming().id == despachoId;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(despachoId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Devoluciones (/devoluciones/{devolucionId}) — Admin Only
+    // -------------------------------------------------------------------------
+    match /devoluciones/{devolucionId} {
+      allow get: if isAdmin() && isValidId(devolucionId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(devolucionId)
+        && isValidDevolucion(incoming())
+        && isIncomingOwner(incoming())
+        && incoming().id == devolucionId;
+      allow update: if isAdmin()
+        && isValidId(devolucionId)
+        && isValidDevolucion(incoming())
+        && incoming().id == devolucionId
+        && isCreatedAtImmutable();
+      allow delete: if isAdmin() && isValidId(devolucionId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Ventas Directas (/ventasDirectas/{ventaId}) — Admin Only
+    // -------------------------------------------------------------------------
+    match /ventasDirectas/{ventaId} {
+      allow get: if isAdmin() && isValidId(ventaId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(ventaId)
+        && isValidVentaDirecta(incoming())
+        && isIncomingOwner(incoming())
+        && incoming().id == ventaId;
+      allow update: if isAdmin()
+        && isValidId(ventaId)
+        && isValidVentaDirecta(incoming())
+        && incoming().id == ventaId
+        && isCreatedAtImmutable();
+      allow delete: if isAdmin() && isValidId(ventaId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. Ventas Directas Abonos (/ventasDirectasAbonos/{abonoId}) — Admin Only + Parent Gate
+    // -------------------------------------------------------------------------
+    match /ventasDirectasAbonos/{abonoId} {
+      allow get: if isAdmin() && isValidId(abonoId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(abonoId)
+        && isValidAbono(incoming())
+        && incoming().id == abonoId
+        && existsAfter(/databases/$(database)/documents/ventasDirectas/$(incoming().ventaId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(abonoId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. Proveedores (/proveedores/{proveedorId}) — Admin Only
+    // -------------------------------------------------------------------------
+    match /proveedores/{proveedorId} {
+      allow get: if isAdmin() && isValidId(proveedorId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(proveedorId)
+        && isValidProveedor(incoming())
+        && isIncomingOwner(incoming())
+        && incoming().id == proveedorId;
+      allow update: if isAdmin()
+        && isValidId(proveedorId)
+        && isValidProveedor(incoming())
+        && incoming().id == proveedorId
+        && isCreatedAtImmutable();
+      allow delete: if isAdmin() && isValidId(proveedorId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. Marcas (/marcas/{marcaId}) — Inventory Filter Catalog (Vendedor = READ ONLY)
+    // -------------------------------------------------------------------------
+    match /marcas/{marcaId} {
+      allow get: if isActiveWorker() && isValidId(marcaId);
+      allow list: if isActiveWorker();
+      allow create: if isAdmin()
+        && isValidId(marcaId)
+        && isValidMarcaOrCategoria(incoming())
+        && isIncomingOwner(incoming())
+        && incoming().id == marcaId;
+      allow update: if isAdmin()
+        && isValidId(marcaId)
+        && isValidMarcaOrCategoria(incoming())
+        && incoming().id == marcaId;
+      allow delete: if isAdmin() && isValidId(marcaId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. Categorías (/categorias/{categoriaId}) — Inventory Filter Catalog (Vendedor = READ ONLY)
+    // -------------------------------------------------------------------------
+    match /categorias/{categoriaId} {
+      allow get: if isActiveWorker() && isValidId(categoriaId);
+      allow list: if isActiveWorker();
+      allow create: if isAdmin()
+        && isValidId(categoriaId)
+        && isValidMarcaOrCategoria(incoming())
+        && isIncomingOwner(incoming())
+        && incoming().id == categoriaId;
+      allow update: if isAdmin()
+        && isValidId(categoriaId)
+        && isValidMarcaOrCategoria(incoming())
+        && incoming().id == categoriaId;
+      allow delete: if isAdmin() && isValidId(categoriaId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. Clientes (/clientes/{clienteId}) — Admin Only
+    // -------------------------------------------------------------------------
+    match /clientes/{clienteId} {
+      allow get: if isAdmin() && isValidId(clienteId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(clienteId)
+        && isValidCliente(incoming())
+        && isIncomingOwner(incoming())
+        && incoming().id == clienteId;
+      allow update: if isAdmin()
+        && isValidId(clienteId)
+        && isValidCliente(incoming())
+        && incoming().id == clienteId
+        && isCreatedAtImmutable();
+      allow delete: if isAdmin() && isValidId(clienteId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. Unidades Activas (/unidades_activas/{lockKey}) — Admin Only Anti-Double-Sale Locks
+    // -------------------------------------------------------------------------
+    match /unidades_activas/{lockKey} {
+      allow get: if isAdmin() && isValidId(lockKey);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(lockKey)
+        && isValidUnidadActivaLock(incoming())
+        && incoming().id == lockKey;
+      allow update: if isAdmin()
+        && isValidId(lockKey)
+        && isValidUnidadActivaLock(incoming())
+        && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(lockKey);
+    }
+
+    // -------------------------------------------------------------------------
+    // 13. Estadísticas Dashboard & Checkpoints (/estadisticas/{docId})
+    //     Dashboard base & shards: Vendedor = READ ONLY (zero writes);
+    //     Etapa 2 checkpoint: Admin Only
+    // -------------------------------------------------------------------------
+    match /estadisticas/dashboard {
+      allow get: if isActiveWorker();
+      allow list: if false;
+      allow create: if isAdmin() && isValidDashboardBase(incoming());
+      allow update: if isAdmin() && isValidDashboardBase(incoming());
+      allow delete: if isAdmin();
+
+      match /shards/{shardId} {
+        allow get: if isActiveWorker() && isValidId(shardId);
+        allow list: if isActiveWorker();
+        allow create: if isAdmin() && isValidId(shardId) && isValidDashboardShard(incoming());
+        allow update: if isAdmin() && isValidId(shardId) && isValidDashboardShard(incoming());
+        allow delete: if isAdmin() && isValidId(shardId);
+      }
+    }
+
+    match /estadisticas/migracion_etapa2 {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create: if isAdmin() && isValidEtapa2Checkpoint(incoming());
+      allow update: if isAdmin() && isValidEtapa2Checkpoint(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // 14. Audit Logs (/audit_logs/{logId}) — Admin Append-Only & Strictly Immutable
+    // -------------------------------------------------------------------------
+    match /audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().id == logId;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // 15. Backups Reconciliación (/backups_reconciliacion/{backupId}) — Admin Only
+    // -------------------------------------------------------------------------
+    match /backups_reconciliacion/{backupId} {
+      allow get: if isAdmin() && isValidId(backupId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(backupId) && isValidBackup(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(backupId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 16. Users (/users/{userId}) — Strict PII, Zero Passwords & Anti-Privilege-Escalation
+    //     Vendedor = strictly read own profile only (ZERO writes even to own doc!)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isPasswordAuth() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isPasswordAuth()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && (!('ownerId' in incoming()) || incoming().ownerId == userId)
+        && (
+          isAdmin()
+          || (
+            request.auth.uid == userId
+            && (
+              (isBootstrappedAdmin() && incoming().role == 'Administrador' && incoming().activo == true)
+              || (incoming().role == 'Vendedor' && incoming().activo == false)
+            )
+          )
+        );
+      allow update: if isAdmin()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+        && isCreatedAtImmutable()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nombre', 'username', 'role', 'activo', 'lastLoginAt', 'passwordResetRequestedAt'
+        ])
+        && (
+          !('email' in existing())
+          || existing().email.lower() != 'r.s.a.k.jenny201518@gmail.com'
+          || (incoming().role == 'Administrador' && incoming().activo == true)
+        );
+      allow delete: if isAdmin()
+        && isValidId(userId)
+        && (!('email' in existing()) || existing().email.lower() != 'r.s.a.k.jenny201518@gmail.com');
+    }
+
+    // -------------------------------------------------------------------------
+    // 17. Username Directory (/auth_usernames/{username}) — Exact-Key Login Lookup Only
+    // -------------------------------------------------------------------------
+    match /auth_usernames/{username} {
+      allow get: if isValidUsernameId(username);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidUsernameId(username)
+        && isValidAuthUsername(incoming())
+        && incoming().username == username;
+      allow update: if isAdmin()
+        && isValidUsernameId(username)
+        && isValidAuthUsername(incoming())
+        && incoming().username == username;
+      allow delete: if isAdmin() && isValidUsernameId(username);
+    }
+
+    // -------------------------------------------------------------------------
+    // 17b. Legacy User Invites (/user_invites/{inviteEmail}) — Admin Cleanup Only
+    // -------------------------------------------------------------------------
+    match /user_invites/{inviteEmail} {
+      allow get: if isAdmin() && isValidEmailId(inviteEmail);
+      allow list: if isAdmin();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidEmailId(inviteEmail);
+    }
+
+    // -------------------------------------------------------------------------
+    // 18. Admins Allowlist (/admins/{adminId}) — Admin Read / Bootstrapped Admin Write
+    // -------------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isAdmin() && isValidId(adminId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin()
+        && isValidId(adminId)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == adminId;
+      allow update: if isBootstrappedAdmin()
+        && isValidId(adminId)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == existing().uid
+        && isCreatedAtImmutable()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+      allow delete: if isBootstrappedAdmin() && isValidId(adminId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 19. Configuración Corporativa (/configuracion/{configId}) — Admin Only
+    // -------------------------------------------------------------------------
+    match /configuracion/{configId} {
+      allow get: if isAdmin() && isValidId(configId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(configId) && isValidConfiguracion(incoming());
+      allow update: if isAdmin() && isValidId(configId) && isValidConfiguracion(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+  }
+}

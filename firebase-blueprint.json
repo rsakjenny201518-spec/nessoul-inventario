@@ -1,0 +1,559 @@
+{
+  "entities": {
+    "skus": {
+      "title": "SKU Item",
+      "description": "Catálogo compartido de SKUs de inventario con métricas PEPS denormalizadas",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "producto": { "type": "string", "maxLength": 240 },
+        "categoria": { "type": "string", "maxLength": 100 },
+        "marca": { "type": "string", "maxLength": 100 },
+        "precioVenta": { "type": "number" },
+        "precioPase": { "type": "number" },
+        "stockMinimo": { "type": "number" },
+        "stockInicial": { "type": "number" },
+        "stockActual": { "type": "number" },
+        "valorStockPeps": { "type": "number" },
+        "unidadesSinCosto": { "type": "number" },
+        "stockReconciledAt": { "type": "string", "maxLength": 64 },
+        "tipoControl": { "type": "string", "enum": ["IMEI_SERIE", "SOLO_SERIE", "NINGUNO"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "sku", "producto", "categoria", "marca", "precioVenta", "precioPase", "stockMinimo", "createdAt"]
+    },
+    "ingresos": {
+      "title": "Ingreso Item",
+      "description": "Lotes de adquisición de inventario compartido con trazabilidad PEPS/FIFO",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "fechaIngreso": { "type": "string", "maxLength": 32 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "categoria": { "type": "string", "maxLength": 100 },
+        "marca": { "type": "string", "maxLength": 100 },
+        "proveedor": { "type": "string", "maxLength": 160 },
+        "emision": { "type": "string", "maxLength": 32 },
+        "empresaFacturado": { "type": "string", "maxLength": 100 },
+        "producto": { "type": "string", "maxLength": 240 },
+        "cantidad": { "type": "number" },
+        "cantidadDisponible": { "type": "number" },
+        "precioCompra": { "type": "number" },
+        "serie": { "type": "string", "maxLength": 160 },
+        "imei1": { "type": "string", "maxLength": 100 },
+        "imei2": { "type": "string", "maxLength": 100 },
+        "tipoControl": { "type": "string", "enum": ["IMEI_SERIE", "SOLO_SERIE", "NINGUNO"] },
+        "estadoUnidad": { "type": "string", "enum": ["DISPONIBLE", "RESERVADO", "VENDIDO", "SALIDA", "DEVUELTO", "ANULADO"] },
+        "esDevolucion": { "type": "boolean" },
+        "devolucionId": { "type": "string", "maxLength": 128 },
+        "condicionProducto": { "type": "string", "maxLength": 40 },
+        "nroOrdenDevolucion": { "type": "string", "maxLength": 100 },
+        "estadoListaBlanca": { "type": "string", "maxLength": 40 },
+        "observaciones": { "type": "string", "maxLength": 1000 },
+        "operationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "estadoUnidad"]
+    },
+    "salidas": {
+      "title": "Salida Item",
+      "description": "Registro compartido de salidas y ventas despachadas",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "fechaSalida": { "type": "string", "maxLength": 32 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "marca": { "type": "string", "maxLength": 100 },
+        "plataformaVenta": { "type": "string", "maxLength": 120 },
+        "documentoOc": { "type": "string", "maxLength": 120 },
+        "tipoVenta": { "type": "string", "maxLength": 40 },
+        "empresaFacturacion": { "type": "string", "maxLength": 100 },
+        "categoria": { "type": "string", "maxLength": 100 },
+        "producto": { "type": "string", "maxLength": 240 },
+        "precioVenta": { "type": "number" },
+        "precioCompra": { "type": "number" },
+        "costoUnitarioLote": { "type": "number" },
+        "imei1": { "type": "string", "maxLength": 100 },
+        "imei2": { "type": "string", "maxLength": 100 },
+        "serie": { "type": "string", "maxLength": 160 },
+        "cantidad": { "type": "number" },
+        "cliente": { "type": "string", "maxLength": 160 },
+        "observaciones": { "type": "string", "maxLength": 1000 },
+        "usuario": { "type": "string", "maxLength": 120 },
+        "vendedor": { "type": "string", "maxLength": 120 },
+        "ingresoId": { "type": "string", "maxLength": 128 },
+        "unidadId": { "type": "string", "maxLength": 128 },
+        "despachoLoteId": { "type": "string", "maxLength": 128 },
+        "despachoGrupoId": { "type": "string", "maxLength": 128 },
+        "despachoGrupoNombre": { "type": "string", "maxLength": 160 },
+        "operationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "fechaSalida", "sku", "marca", "plataformaVenta", "tipoVenta", "categoria", "producto", "precioVenta"]
+    },
+    "despachos_masivos": {
+      "title": "Despacho Masivo",
+      "description": "Registro maestro inmutable de salidas masivas por lotes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "codigoLote": { "type": "string", "maxLength": 80 },
+        "fechaCreacion": { "type": "string", "maxLength": 64 },
+        "usuario": { "type": "string", "maxLength": 120 },
+        "totalGrupos": { "type": "number" },
+        "totalUnidades": { "type": "number" },
+        "totalVentaGeneral": { "type": "number" },
+        "totalCostoGeneral": { "type": "number" },
+        "utilidadTotalGeneral": { "type": "number" },
+        "grupos": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "codigoLote", "fechaCreacion", "totalGrupos", "totalUnidades", "totalVentaGeneral", "grupos", "createdAt"]
+    },
+    "devoluciones": {
+      "title": "Devolucion Item",
+      "description": "Registro compartido de devoluciones y casos de apelación",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "skuErroneo": { "type": "string", "maxLength": 80 },
+        "productoErroneo": { "type": "string", "maxLength": 240 },
+        "modeloErroneo": { "type": "string", "maxLength": 240 },
+        "skuCorrecto": { "type": "string", "maxLength": 80 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "productoCorrecto": { "type": "string", "maxLength": 240 },
+        "categoria": { "type": "string", "maxLength": 100 },
+        "marca": { "type": "string", "maxLength": 100 },
+        "proveedor": { "type": "string", "maxLength": 160 },
+        "plataformaVenta": { "type": "string", "maxLength": 120 },
+        "nroOrden": { "type": "string", "maxLength": 120 },
+        "serie": { "type": "string", "maxLength": 160 },
+        "imei1": { "type": "string", "maxLength": 100 },
+        "imei2": { "type": "string", "maxLength": 100 },
+        "fechaDespacho": { "type": "string", "maxLength": 32 },
+        "fechaIngreso": { "type": "string", "maxLength": 32 },
+        "nroCasoApelacion": { "type": "string", "maxLength": 120 },
+        "estadoApelacion": { "type": "string", "enum": ["ACEPTADO", "RECHAZADO", "PENDIENTE"] },
+        "condicionProducto": { "type": "string", "maxLength": 40 },
+        "estadoListaBlanca": { "type": "string", "maxLength": 40 },
+        "observaciones": { "type": "string", "maxLength": 1000 },
+        "precioCompra": { "type": "number" },
+        "montoPagado": { "type": "number" },
+        "tipoDocumento": { "type": "string", "maxLength": 60 },
+        "tipoDocumentoCompra": { "type": "string", "maxLength": 60 },
+        "nroDocumentoCompra": { "type": "string", "maxLength": 80 },
+        "empresaFacturacion": { "type": "string", "maxLength": 100 },
+        "estadoPago": { "type": "string", "maxLength": 40 },
+        "dictamen": { "type": "string", "maxLength": 32 },
+        "sumarStock": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "modeloErroneo", "sku", "productoCorrecto", "categoria", "marca", "plataformaVenta", "nroOrden", "fechaDespacho", "fechaIngreso", "estadoApelacion", "createdAt"]
+    },
+    "ventasDirectas": {
+      "title": "Venta Directa Item",
+      "description": "Registro compartido de ventas directas con control de pagos parciales y abonos",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "codigoVenta": { "type": "string", "maxLength": 64 },
+        "fechaPedido": { "type": "string", "maxLength": 32 },
+        "proveedor": { "type": "string", "maxLength": 160 },
+        "categoria": { "type": "string", "maxLength": 100 },
+        "producto": { "type": "string", "maxLength": 240 },
+        "modelo": { "type": "string", "maxLength": 240 },
+        "cantidad": { "type": "number" },
+        "precioUnitario": { "type": "number" },
+        "itemsDetalle": { "type": "array" },
+        "serie": { "type": "string", "maxLength": 300 },
+        "imei1": { "type": "string", "maxLength": 300 },
+        "imei2": { "type": "string", "maxLength": 300 },
+        "documento": { "type": "string", "maxLength": 40 },
+        "nroDocumento": { "type": "string", "maxLength": 80 },
+        "estadoPago": { "type": "string", "maxLength": 40 },
+        "ventaEmpresa": { "type": "string", "maxLength": 120 },
+        "precioVenta": { "type": "number" },
+        "precioCompra": { "type": "number" },
+        "metodoPago": { "type": "string", "maxLength": 40 },
+        "montoInicial": { "type": "number" },
+        "montoPagado": { "type": "number" },
+        "saldoPendiente": { "type": "number" },
+        "fechaUltimoAbono": { "type": "string", "maxLength": 64 },
+        "cantidadAbonos": { "type": "number" },
+        "usaControlAbonos": { "type": "boolean" },
+        "vendedor": { "type": "string", "maxLength": 120 },
+        "cliente": { "type": "string", "maxLength": 160 },
+        "rucDni": { "type": "string", "maxLength": 32 },
+        "celularCliente": { "type": "string", "maxLength": 32 },
+        "usuarioRegistro": { "type": "string", "maxLength": 120 },
+        "despachado": { "type": "boolean" },
+        "fechaDespacho": { "type": "string", "maxLength": 64 },
+        "despachadoPor": { "type": "string", "maxLength": 120 },
+        "observaciones": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "fechaPedido", "modelo", "documento", "estadoPago", "ventaEmpresa", "precioVenta", "createdAt"]
+    },
+    "ventasDirectasAbonos": {
+      "title": "Abono Venta Directa",
+      "description": "Movimientos de abonos vinculados atómicamente a una venta directa existente",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "ventaId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fechaHora": { "type": "string", "maxLength": 64 },
+        "monto": { "type": "number" },
+        "metodoPago": { "type": "string", "maxLength": 40 },
+        "nroOperacion": { "type": "string", "maxLength": 80 },
+        "observaciones": { "type": "string", "maxLength": 500 },
+        "usuario": { "type": "string", "maxLength": 120 },
+        "usuarioRol": { "type": "string", "maxLength": 40 },
+        "tipoMovimiento": { "type": "string", "enum": ["ADELANTO_INICIAL", "ABONO"] },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ventaId", "fechaHora", "monto", "metodoPago", "usuario", "createdAt"]
+    },
+    "proveedores": {
+      "title": "Proveedor Item",
+      "description": "Directorio compartido de proveedores",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "empresa": { "type": "string", "maxLength": 160 },
+        "rucDni": { "type": "string", "maxLength": 32 },
+        "celular": { "type": "string", "maxLength": 40 },
+        "direccion": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "empresa", "createdAt"]
+    },
+    "marcas": {
+      "title": "Marca Item",
+      "description": "Catálogo compartido de marcas",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "nombre": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "nombre"]
+    },
+    "categorias": {
+      "title": "Categoria Item",
+      "description": "Catálogo compartido de categorías",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "nombre": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "nombre"]
+    },
+    "clientes": {
+      "title": "Cliente Item",
+      "description": "Directorio operativo compartido de clientes para trabajadores activos",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "nombre": { "type": "string", "maxLength": 160 },
+        "rucDni": { "type": "string", "maxLength": 32 },
+        "celular": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "direccion": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "nombre", "createdAt"]
+    },
+    "unidades_activas": {
+      "title": "Unidad Activa Lock",
+      "description": "Bloqueo atómico anti doble-venta por IMEI y SERIE",
+      "type": "object",
+      "properties": {
+        "lockKey": { "type": "string", "maxLength": 128 },
+        "tipo": { "type": "string", "enum": ["IMEI", "SERIE"] },
+        "valor": { "type": "string", "maxLength": 120 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "ingresoId": { "type": "string", "maxLength": 128 },
+        "estado": { "type": "string", "enum": ["DISPONIBLE", "SALIDA", "ANULADO"] },
+        "salidaId": { "type": "string", "maxLength": 128 },
+        "isDuplicateSerieConflict": { "type": "boolean" },
+        "conflictIngresoIds": { "type": "array" },
+        "conflictReason": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["lockKey", "tipo", "valor", "sku", "ingresoId", "estado", "updatedAt"]
+    },
+    "estadisticas_dashboard": {
+      "title": "Dashboard Base Stats",
+      "description": "Documento base de estadísticas PEPS y control de mantenimiento (solo escritura Admin)",
+      "type": "object",
+      "properties": {
+        "migrationStatus": { "type": "string", "enum": ["NOT_STARTED", "MIGRATING", "READY", "FAILED", "REVERTED"] },
+        "maintenanceWriteLock": { "type": "boolean" },
+        "maintenanceLockReason": { "type": "string", "maxLength": 300 },
+        "maintenanceLockOwner": { "type": "string", "maxLength": 160 },
+        "maintenanceLockAt": { "type": "string", "maxLength": 64 },
+        "valuationMethod": { "type": "string", "maxLength": 40 },
+        "shardCount": { "type": "number" },
+        "ingresosHistoricoMonto": { "type": "number" },
+        "ingresosHistoricoUnidades": { "type": "number" },
+        "ajusteDevolucionesSinCantidadMonto": { "type": "number" },
+        "ajusteDevolucionesSinCantidadDocs": { "type": "number" },
+        "salidasHistoricoMonto": { "type": "number" },
+        "salidasHistoricoUnidades": { "type": "number" },
+        "stockActualUnidadesBase": { "type": "number" },
+        "valorStockPepsBase": { "type": "number" },
+        "unidadesSinCostoCount": { "type": "number" },
+        "totalSkus": { "type": "number" },
+        "duplicateSerieConflictsCount": { "type": "number" },
+        "syntheticReturnsCount": { "type": "number" },
+        "reconciledAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["migrationStatus", "valuationMethod", "shardCount", "updatedAt"]
+    },
+    "estadisticas_shard": {
+      "title": "Dashboard Counter Shard",
+      "description": "Shard de contador distribuido para escrituras concurrentes seguras",
+      "type": "object",
+      "properties": {
+        "shardId": { "type": "number" },
+        "ingresosMonto": { "type": "number" },
+        "ingresosUnidades": { "type": "number" },
+        "salidasMonto": { "type": "number" },
+        "salidasUnidades": { "type": "number" },
+        "stockUnidadesDelta": { "type": "number" },
+        "valorStockPepsDelta": { "type": "number" },
+        "unidadesSinCostoDelta": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["shardId", "updatedAt"]
+    },
+    "estadisticas_migracion": {
+      "title": "Etapa 2 Migration Checkpoint",
+      "description": "Estado idempotente de migración Etapa 2 (exclusivo Administrador)",
+      "type": "object",
+      "properties": {
+        "runId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 40 },
+        "phase": { "type": "string", "maxLength": 64 },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "completedAt": { "type": "string", "maxLength": 64 },
+        "actor": { "type": "string", "maxLength": 160 },
+        "backupSha256": { "type": "string", "maxLength": 128 },
+        "backupTotalDocs": { "type": "number" },
+        "totalSkusToProcess": { "type": "number" },
+        "skusProcessed": { "type": "number" },
+        "lastProcessedSkuId": { "type": "string", "maxLength": 128 },
+        "totalLocksToProcess": { "type": "number" },
+        "locksProcessed": { "type": "number" },
+        "lastProcessedLockKey": { "type": "string", "maxLength": 128 },
+        "shardsInitialized": { "type": "boolean" },
+        "postMigrationDeltaDetected": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["runId", "status", "phase", "updatedAt"]
+    },
+    "audit_logs": {
+      "title": "Audit Log Item",
+      "description": "Bitácora inmutable append-only de auditoría",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "fechaHora": { "type": "string", "maxLength": 64 },
+        "usuario": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "rol": { "type": "string", "maxLength": 40 },
+        "accion": { "type": "string", "maxLength": 40 },
+        "modulo": { "type": "string", "maxLength": 80 },
+        "registroAfectado": { "type": "string", "maxLength": 240 },
+        "detalles": { "type": "string", "maxLength": 2000 },
+        "datosAnteriores": { "type": "object" },
+        "datosNuevos": { "type": "object" }
+      },
+      "required": ["id", "timestamp", "fechaHora", "usuario", "rol", "accion", "modulo", "registroAfectado", "detalles"]
+    },
+    "backups_reconciliacion": {
+      "title": "Backup Reconciliacion",
+      "description": "Respaldos de auditoría y reconciliación de stock (solo Administrador)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "fecha": { "type": "string", "maxLength": 64 },
+        "motivo": { "type": "string", "maxLength": 300 },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "usuario": { "type": "string", "maxLength": 120 },
+        "totalIngresos": { "type": "number" },
+        "totalSalidas": { "type": "number" },
+        "totalDevoluciones": { "type": "number" },
+        "totalIngresosCorregidos": { "type": "number" },
+        "cambios": { "type": "array" }
+      },
+      "required": ["timestamp"]
+    },
+    "users": {
+      "title": "System User Profile",
+      "description": "Perfil individual de Email/Password y rol RBAC (sin contraseñas; PII aislada a propietario o Administrador)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 32, "pattern": "^[a-z0-9._\\-]+$" },
+        "nombre": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["Administrador", "Vendedor", "Operador", "Supervisión"] },
+        "activo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 160 },
+        "lastLoginAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "passwordResetRequestedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "nombre", "role"]
+    },
+    "auth_usernames": {
+      "title": "Username Login Directory",
+      "description": "Resolución exacta de nombre de usuario a correo de acceso Firebase Email/Password (solo lectura por clave exacta, gestión exclusiva Administrador)",
+      "type": "object",
+      "properties": {
+        "username": { "type": "string", "maxLength": 32, "pattern": "^[a-z0-9._\\-]+$" },
+        "loginEmail": { "type": "string", "maxLength": 160 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["username", "loginEmail", "uid", "updatedAt"]
+    },
+    "admins": {
+      "title": "Admin Allowlist Record",
+      "description": "Lista confiable de administradores gestionada únicamente por el administrador principal",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "email"]
+    },
+    "configuracion": {
+      "title": "Empresa Config",
+      "description": "Configuración corporativa compartida (lectura trabajadores activos, escritura solo Administrador)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "nombreEmpresa": { "type": "string", "maxLength": 160 },
+        "ruc": { "type": "string", "maxLength": 32 },
+        "direccion": { "type": "string", "maxLength": 240 },
+        "telefono": { "type": "string", "maxLength": 64 },
+        "email": { "type": "string", "maxLength": 160 },
+        "moneda": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["nombreEmpresa", "moneda"]
+    }
+  },
+  "firestore": {
+    "/skus/{skuId}": {
+      "schema": { "$ref": "#/entities/skus" },
+      "description": "Catálogo compartido de SKUs"
+    },
+    "/ingresos/{ingresoId}": {
+      "schema": { "$ref": "#/entities/ingresos" },
+      "description": "Ingresos de stock compartido"
+    },
+    "/salidas/{salidaId}": {
+      "schema": { "$ref": "#/entities/salidas" },
+      "description": "Salidas y despachos compartidos"
+    },
+    "/despachos_masivos/{despachoId}": {
+      "schema": { "$ref": "#/entities/despachos_masivos" },
+      "description": "Resúmenes de despachos masivos"
+    },
+    "/devoluciones/{devolucionId}": {
+      "schema": { "$ref": "#/entities/devoluciones" },
+      "description": "Devoluciones y casos de apelación"
+    },
+    "/ventasDirectas/{ventaId}": {
+      "schema": { "$ref": "#/entities/ventasDirectas" },
+      "description": "Ventas directas"
+    },
+    "/ventasDirectasAbonos/{abonoId}": {
+      "schema": { "$ref": "#/entities/ventasDirectasAbonos" },
+      "description": "Abonos parciales asociados a una venta directa"
+    },
+    "/proveedores/{proveedorId}": {
+      "schema": { "$ref": "#/entities/proveedores" },
+      "description": "Directorio compartido de proveedores"
+    },
+    "/marcas/{marcaId}": {
+      "schema": { "$ref": "#/entities/marcas" },
+      "description": "Catálogo compartido de marcas"
+    },
+    "/categorias/{categoriaId}": {
+      "schema": { "$ref": "#/entities/categorias" },
+      "description": "Catálogo compartido de categorías"
+    },
+    "/clientes/{clienteId}": {
+      "schema": { "$ref": "#/entities/clientes" },
+      "description": "Directorio compartido de clientes"
+    },
+    "/unidades_activas/{lockKey}": {
+      "schema": { "$ref": "#/entities/unidades_activas" },
+      "description": "Bloqueos atómicos anti doble-venta por IMEI y SERIE"
+    },
+    "/estadisticas/dashboard": {
+      "schema": { "$ref": "#/entities/estadisticas_dashboard" },
+      "description": "Documento base de estadísticas PEPS y maintenanceWriteLock"
+    },
+    "/estadisticas/migracion_etapa2": {
+      "schema": { "$ref": "#/entities/estadisticas_migracion" },
+      "description": "Checkpoint idempotente de migración Etapa 2 (solo Administrador)"
+    },
+    "/estadisticas/dashboard/shards/{shardId}": {
+      "schema": { "$ref": "#/entities/estadisticas_shard" },
+      "description": "Shards de contadores distribuidos del Dashboard"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/audit_logs" },
+      "description": "Bitácora inmutable append-only de auditoría"
+    },
+    "/backups_reconciliacion/{backupId}": {
+      "schema": { "$ref": "#/entities/backups_reconciliacion" },
+      "description": "Respaldos de reconciliación (solo Administrador)"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/users" },
+      "description": "Perfil privado y rol de cada cuenta Email/Password (sin contraseñas)"
+    },
+    "/auth_usernames/{username}": {
+      "schema": { "$ref": "#/entities/auth_usernames" },
+      "description": "Directorio de resolución de nombre de usuario a correo Email/Password"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/admins" },
+      "description": "Lista confiable de administradores"
+    },
+    "/configuracion/{configId}": {
+      "schema": { "$ref": "#/entities/configuracion" },
+      "description": "Configuración corporativa (empresa)"
+    }
+  }
+}

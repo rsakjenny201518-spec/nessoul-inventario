@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CorpNess | Sistema de Inventario Empresarial</title>
+    <meta name="description" content="Sistema empresarial de gestión de inventario, series, IMEIs, ingresos, salidas, ventas y almacén - Mi-inventario-CorpNess.com" />
+    <link rel="canonical" href="https://mi-inventario-corpness.com" />
+    <meta property="og:title" content="CorpNess - Sistema de Inventario Empresarial" />
+    <meta property="og:description" content="Gestión integral de inventario y ventas en línea - Mi-inventario-CorpNess.com" />
+    <meta property="og:url" content="https://mi-inventario-corpness.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body style="margin:0;background-color:#DCF3F6;color:#1B2149;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+    <div id="root">
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;">
+        <div style="width:44px;height:44px;border-radius:14px;background:#199B98;display:flex;align-items:center;justify-content:center;color:#FDE88A;font-weight:800;font-size:18px;box-shadow:0 8px 20px rgba(25,155,152,0.25);">CN</div>
+        <div style="font-size:15px;font-weight:800;color:#1B2149;">Inventario Corp-Ness</div>
+        <div id="boot-status" style="font-size:12px;font-weight:600;color:#137F7C;">Iniciando plataforma...</div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function showBootError(msg) {
+          if (window.__NESSOUL_MOUNTED__) return;
+          var root = document.getElementById('root');
+          if (!root) return;
+          root.textContent = '';
+          var wrap = document.createElement('div');
+          wrap.style.cssText = 'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#DCF3F6;font-family:system-ui,sans-serif;';
+          var card = document.createElement('div');
+          card.style.cssText = 'max-width:460px;width:100%;background:#fff;border:1px solid #D6ECEF;border-radius:24px;padding:28px;text-align:center;box-shadow:0 20px 50px rgba(25,155,152,0.18);';
+          var title = document.createElement('div');
+          title.style.cssText = 'font-size:16px;font-weight:800;color:#1B2149;margin-bottom:8px;';
+          title.textContent = 'Inventario Corp-Ness • Error de inicio';
+          var box = document.createElement('div');
+          box.style.cssText = 'font-size:12px;color:#C42E50;background:#FDECEF;border:1px solid #F6C5D0;border-radius:12px;padding:12px;margin-bottom:16px;word-break:break-word;font-family:monospace;';
+          box.textContent = String(msg || 'Error desconocido al cargar los módulos.');
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.style.cssText = 'padding:10px 20px;border-radius:9999px;border:none;background:#20A6A1;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
+          btn.textContent = 'Recargar aplicación';
+          btn.onclick = function () { window.location.reload(); };
+          card.appendChild(title);
+          card.appendChild(box);
+          card.appendChild(btn);
+          wrap.appendChild(card);
+          root.appendChild(wrap);
+        }
+        window.addEventListener('error', function (ev) {
+          if (!window.__NESSOUL_MOUNTED__) {
+            var detail = (ev && ev.message) || (ev && ev.error && ev.error.message) || 'Error al cargar script principal.';
+            showBootError(detail);
+          }
+        });
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (!window.__NESSOUL_MOUNTED__) {
+            var reason = ev && ev.reason;
+            var detail = (reason && reason.message) ? reason.message : String(reason || 'Promesa rechazada al iniciar.');
+            showBootError(detail);
+          }
+        });
+        window.__NESSOUL_BOOT_ERROR__ = showBootError;
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx" onerror="window.__NESSOUL_BOOT_ERROR__ && window.__NESSOUL_BOOT_ERROR__('No se pudo cargar /src/main.tsx en el navegador.')"></script>
+  </body>
+</html>
+

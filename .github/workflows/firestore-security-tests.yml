@@ -1,0 +1,38 @@
+name: Firestore Security Rules (Emulator CI)
+
+on:
+  push:
+    paths:
+      - 'DRAFT_firestore.rules'
+      - 'firestore.rules'
+      - 'tests/firestoreEmulator.test.ts'
+      - 'firestore.rules.test.ts'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  firestore-emulator-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21 (required by Firebase Firestore Emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint DRAFT_firestore.rules
+        run: npx eslint DRAFT_firestore.rules
+
+      - name: Run real Firebase Firestore Emulator security suite
+        run: npx firebase emulators:exec --only firestore --project nessoul-security-emulator-test "npx tsx tests/firestoreEmulator.test.ts"
